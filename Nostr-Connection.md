@@ -93,10 +93,17 @@ You can add custom private or public relays, remove existing ones, or click **Re
 ### 3. Pair with OneMoreSecret
 
 1. On the main vault screen, click the **Nostr Cloud / Pairing** icon in the toolbar.
-2. An animated QR code modal will appear showing the pairing sequence and the connection status to the relays.
-3. Open **OneMoreSecret** on your Android device and scan the animated QR code.
-4. As soon as OneMoreSecret joins the topic channel, a `ping`/`pong` handshake is completed. The pairing dialog closes automatically and a confirmation toast appears: *"Connected to OneMoreSecret via Nostr"*.
-5. The toolbar icon turns green to indicate an active pairing.
+2. An animated QR code modal will appear showing the pairing sequence, relay connection indicators, and the **Topic Prefix** (e.g. `a1b2c3d4...`).
+3. Open **OneMoreSecret** on your Android device and scan the animated QR code sequence.
+4. Verify that the topic prefix shown in OneMoreSecret matches the one displayed on your desktop screen, then tap **Accept pairing**:
+
+![Scanning Pairing Code](images/nostr_pairing_1.png)
+
+5. OneMoreSecret parses the topic and relay list, joins the relay channel, and transmits a `ping` handshake event.
+6. `oms4web` receives the ping, sends a `pong` reply, and automatically closes the pairing modal with a confirmation notification: *"Connected to OneMoreSecret via Nostr"*.
+7. The toolbar icon turns green to indicate an active pairing, and OneMoreSecret displays the active Nostr connection badge:
+
+![Pairing Active in OneMoreSecret](images/nostr_pairing_2.png)
 
 ---
 
@@ -136,7 +143,8 @@ If your vault uses **PIN Lock** mode:
 ## Disconnecting & Session Persistence
 
 - **Session Persistence:** Pairing credentials (topic ID, relay list, Nostr secret key) are stored in your browser's `localStorage` (`oms4web_nostr_pairing`). When you reload `oms4web`, it automatically reconnects to the configured relays and resumes the paired session.
-- **Disconnecting:** Click the green connected cloud icon in the top toolbar to disconnect from relays and clear the stored pairing from your browser.
+- **Disconnecting from oms4web:** Click the green connected cloud icon in the top toolbar to disconnect from relays and clear the stored pairing from your browser.
+- **Disconnecting from OneMoreSecret:** Tap `Clear` to the right of the Nostr pairing badge on your phone's screen.
 
 ---
 
