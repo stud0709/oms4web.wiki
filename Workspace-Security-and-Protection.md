@@ -16,76 +16,21 @@ Traditional cloud password managers store your encrypted vault on third-party se
 
 ## Workspace Protection Modes
 
-`oms4web` supports three workspace protection modes configured under **Settings → Workspace Protection**:
+| UI setting | Persistent browser storage | Unlock behavior on desktop |
+|---|---|---|
+| None | JSON vault; individually encrypted fields can remain protected | Opens directly |
+| Quick Unlock | RSA-encrypted vault and locally wrapped AES key | PIN screen on startup and lock |
+| Lock Workspace | RSA-encrypted vault | Phone key exchange on startup; PIN for session locks |
+| Encrypt Local Storage | RSA-encrypted vault | Phone key exchange on startup and lock |
 
-```mermaid
-graph TD
-    A[Workspace Protection Modes] --> B[None]
-    A --> C[PIN Lock / Quick Lock]
-    A --> D[Full Workspace Encryption]
+PIN screens encrypt the in-memory vault with AES-GCM using a key derived from a six-digit PIN. The PIN is sent in an RSA-encrypted OMS message for phone decryption. On Android devices, the browser uses the phone decryption flow for PIN/quick-unlock modes. A locally stored quick-unlock key provides convenience; it does not require a fresh phone key exchange to decrypt the matching vault.
 
-    B --> B1[Individual fields encrypted<br>Vault structure stored as plain JSON in IndexedDB]
-    C --> C1[Vault encrypted with AES key<br>Key derived via PBKDF2 from 6-digit PIN<br>PIN sent to OneMoreSecret via QR/Nostr]
-    D --> D1[Entire vault encrypted with RSA/AES envelope<br>Unlocking requires full Key Request/Response with OneMoreSecret]
-```
+## Field Protection and Compatibility
 
-### 1. Mode: None
-- **How it works:** The vault schema and unencrypted metadata (titles, usernames, URLs, tags) are saved as structured objects in the browser's IndexedDB.
-- **Field Protection:** Password fields and marked custom fields remain protected in-place with `oms00_` RSA envelopes.
-- **Best for:** Convenience in low-risk desktop environments where you frequently look up metadata and only decrypt passwords when needed.
+Passwords and protected custom fields are independent OMS secrets. New fields use bare Base64 with a decoded `%OMS-` v1 marker; existing `oms00_` fields and history stay unchanged. Field encryption depends on the password-generator/encryption setting and whether a value is already encrypted. Generating plaintext in the browser temporarily exposes it to browser memory; generating it on the phone keeps that step on the phone.
 
-### 2. Mode: PIN Lock (Quick Lock)
-- **How it works:**
-  1. A random 6-digit PIN is generated.
-  2. An AES encryption key is derived from the PIN using PBKDF2.
-  3. The entire vault is encrypted with this AES key and saved in IndexedDB.
-  4. The PIN is encrypted with your OneMoreSecret public key and rendered as a QR code or sent via Nostr.
-  5. Upon reopening, OneMoreSecret decrypts and shows the 6-digit PIN, which you enter to unlock the vault.
-- **Best for:** Balancing high speed with workspace protection during active work sessions.
+New output uses RSA-OAEP-SHA256, explicit MGF1-SHA256 with an empty label, and AES-256-GCM records. Application IDs and application versions are encrypted with the secret. Legacy CBC/GCM artifacts remain readable with their recorded parameters. See [OMS v1 transition](Protocol-Transition).
 
-### 3. Mode: Full Workspace Encryption
-- **How it works:**
-  1. The entire vault data (all entries, history, tags, and settings) is serialized and encrypted into an `oms00_` asymmetric RSA/AES envelope using your public key.
-  2. Only the raw encrypted ciphertext is written to IndexedDB.
-  3. To unlock, `oms4web` generates a `KEY_REQUEST` (App ID 4, 11, or 13).
-  4. OneMoreSecret decrypts the AES envelope key using your private key and returns a `KEY_RESPONSE`.
-  5. `oms4web` decrypts the vault into memory for the active browser session.
-- **Best for:** Maximum security. If an attacker gains physical or software access to your browser's IndexedDB storage, they obtain only opaque ciphertext.
+## Storage and Updates
 
----
-
-## Comparison of Protection Modes
-
-| Feature | None | PIN Lock | Full Workspace Encryption |
-| :--- | :--- | :--- | :--- |
-| **IndexedDB State** | Plain JSON structure (fields encrypted) | AES encrypted with PIN-derived key | Full asymmetric RSA/AES ciphertext |
-| **Metadata Protection** | Visible in IndexedDB | Encrypted in IndexedDB | Encrypted in IndexedDB |
-| **Password Protection** | `oms00_` encrypted | `oms00_` encrypted | Fully encrypted |
-| **Unlock Speed** | Instant | Fast (6-digit PIN) | Requires key response exchange |
-| **Unlock Requirement** | None | PIN decrypted by OneMoreSecret | Key response from OneMoreSecret |
-
----
-
-## Field-Level In-Place Encryption
-
-Regardless of your workspace protection mode, `oms4web` supports in-place encryption for individual fields:
-
-1. **Passwords:** Always encrypted when saved, unless explicitly configured otherwise.
-2. **Custom Fields:** Can be toggled as **Protected** in the entry edit dialog. Protected custom fields are encrypted as separate `oms00_` payloads.
-3. **Password Generator Considerations:**
-   - When generating passwords within `oms4web`, the plaintext is temporarily handled in browser memory before being encrypted on save.
-   - For ultra-high-security environments, you can generate passwords directly in the OneMoreSecret mobile app and copy or auto-type the `oms00_` ciphertext directly into `oms4web`.
-
----
-
-## Cryptographic Parameters
-
-`oms4web` uses parameters aligned with OneMoreSecret Java/Android cryptography:
-
-- **RSA Transformation:** `RSA/ECB/OAEPWithSHA-256AndMGF1Padding` (Default, recommended) or `RSA/ECB/OAEPWithSHA-1AndMGF1Padding`.
-- **AES Key Length:** 256 bits (AES-256), 192 bits, or 128 bits.
-- **AES Transformations:**
-  - `AES/CBC/PKCS5Padding` (Default for broad compatibility)
-  - `AES/CBC/PKCS7Padding`
-  - `AES/GCM/NoPadding` (Authenticated encryption with 12-byte IV)
-- **Key Derivation (PIN Lock):** PBKDF2 with SHA-256, 100,000 iterations, and a random cryptographic salt.
+An encrypted vault and its quick-unlock wrapper are saved in one IndexedDB transaction. Export encryption does not change the stored wrapper. A successful unlock/save rewrites the managed vault in v1 while preserving existing ciphertext fields and history. Finish edits and key exchanges before accepting the PWA update prompt, and keep exported backups.

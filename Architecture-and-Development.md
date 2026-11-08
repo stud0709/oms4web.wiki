@@ -26,7 +26,7 @@ graph TB
         UI["React UI (Pages & Dialogs)<br>shadcn/ui + Tailwind CSS"]
         StateHook["Vault Hook (`useEncryptedVault`)<br>State Machine & Domain Logic"]
         NostrCtx["Nostr Context (`NostrContext`)<br>WebSockets & Reconnection Manager"]
-        CryptoLib["Crypto Engine (`src/lib/*`)<br>WebCrypto, RSA-OAEP, AES-GCM/CBC, PBKDF2"]
+        CryptoLib["Crypto Engine (`src/lib/*`)<br>WebCrypto, RSA-OAEP, AES-GCM (legacy CBC reads), PBKDF2"]
         IDB["IndexedDB (`idb`)<br>Encrypted Vault, Key Requests, Quick Unlock"]
         SW["Service Worker (`sw.ts`)<br>Workbox Offline Asset Cache"]
     end
@@ -70,7 +70,7 @@ oms4web/
 │   │   ├── constants.ts   # Enums, App IDs, defaults
 │   │   ├── crypto.ts      # RSA/AES envelopes & byte manipulation
 │   │   ├── db.ts          # IndexedDB schema and object stores
-│   │   ├── fileEncryption.ts # Workspace .oms00 encryption & parsing
+│   │   ├── fileEncryption.ts # Workspace .oms encryption & parsing
 │   │   ├── keyRequest.ts  # Key Request/Response protocol
 │   │   ├── nostrUtil.ts   # Nostr session manager & WebSockets
 │   │   └── qrUtil.ts      # QR sequence generator and chunking
@@ -124,3 +124,11 @@ Deployment to GitHub Pages is automated via `gh-pages`:
 ```bash
 npm run deploy
 ```
+
+## Versioned wire codec and persistence
+
+`src/lib/protocol.ts` implements binary `%OMS-` framing, authenticated 64-KiB records and encrypted application/version dispatch. `crypto.ts` retains v0 readers, including normal Java CBC and historical PWA double-padding. `nostrTransport.ts` binds sender/topic/time and persists replay IDs before dispatch; `nostrUtil.ts` correlates pending requests.
+
+Vault saves are serialized. A vault and its quick-unlock wrapper are committed in one IndexedDB transaction; export encryption has no storage side effects. Existing field/history ciphertext remains unchanged. Service-worker activation uses an explicit update prompt.
+
+Run `npm test` for shared Java/WebCrypto fixtures and rejection cases, `npm run typecheck`, and `npm run build`. To produce JVM interop input, set `OMS_INTEROP_OUT` to a temporary JSON path before running tests. See the [specification](https://github.com/stud0709/OneMoreSecret/blob/master/docs/protocol-v1.md).

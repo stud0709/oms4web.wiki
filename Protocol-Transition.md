@@ -1,0 +1,17 @@
+# OMS v1 transition
+
+Update the Android app, omsCompanion and oms4web together before generating new ciphertext. Existing RSA keys remain valid; the Android package remains `com.onemoresecret`. Protocol and application-format versions are part of the message, separate from software release numbers.
+
+New text/QR output is bare standard Base64. Its decoded bytes begin with ASCII `%OMS-`, followed by a binary protocol version byte equal to 1. Clipboard detection checks those decoded bytes. Unknown versions produce an unsupported-version error. Legacy `oms00_` messages remain readable. Secret application IDs and application versions are revealed only after authenticated decryption.
+
+New encrypted files and vault exports use `.oms`. Continue importing `.oms00` files and backups. The file marker also allows detection after renaming. Files use AES-256-GCM records and an authenticated completion record; plaintext is published only after complete validation. RSA key wrapping uses OAEP-SHA256 with MGF1-SHA256 and an empty label.
+
+Keep printed QR codes, old HTML backups, externally stored secrets, encrypted vault fields and history unchanged. The PWA writes its managed encrypted vault in v1 after successful unlock/save. FileSync rebuilds all legacy mirrors once from their plaintext sources as `.oms`, even when source checksums are unchanged; subsequent runs skip unchanged current-format mirrors. Arbitrary external secrets and vault fields are not bulk-rewritten. Android offers **Update format** after decrypting a legacy message, OTP secret, Bitcoin key payload or file. For messages and secrets, a read-only result screen provides the usual **Type** button, Bluetooth target and keyboard layout controls, plus Copy and Share. It keeps the original RSA recipient fixed. For Bitcoin keys, **Create backup** exports a new cold-wallet HTML document with the same address and encrypted key. For files, the action shares a new `.oms` file. Replace externally stored originals yourself after verifying the new output. Export a backup before updating.
+
+New key backups store the full 32-bit PBKDF2 count. Legacy backups recording 10176 iterations are first tried as recorded; if full decryption and key-pair validation fail, import retries the known historical default of 600000. Custom overflow counts cannot be reconstructed automatically. Imports validate both RSA keys before replacing a stored entry.
+
+Recreate Nostr pairings after the upgrade. Versioned transport authenticates the topic, event sender and timestamp, checks event signatures/freshness, and rejects repeated authenticated message IDs. Matching request IDs are required for key responses. The default 120-second request timeout and 24-hour stale-session cleanup are separate; the latter is a convenience timer checked on use/resume.
+
+For the PWA, save edits and finish key exchanges before choosing **Reload** in the update prompt. A new vault and its quick-unlock wrapper are committed together. Download/export encryption does not change the wrapper of the stored vault.
+
+Developers: see the [v1 specification](https://github.com/stud0709/OneMoreSecret/blob/master/docs/protocol-v1.md), [v0 reference](https://github.com/stud0709/OneMoreSecret/blob/master/docs/protocol-v0.md), and [release checklist](https://github.com/stud0709/OneMoreSecret/blob/master/docs/protocol-transition.md). Shared test vectors include public test keys and must never protect real secrets.
