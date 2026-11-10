@@ -10,6 +10,8 @@ Pair oms4web with OneMoreSecret to unlock encrypted vaults and send encrypted se
 4. Compare the topic prefixes, then accept pairing on your phone.
 5. OneMoreSecret sends an encrypted `paired` acknowledgment. The modal closes and the toolbar icon indicates the active connection.
 
+Default relays are `wss://relay.snort.social` and `wss://relay.nostr.net`. Existing saved relay lists are retained; use **Reset Defaults** in Settings and create a new pairing to adopt these defaults on both devices.
+
 ![Pairing](images/nostr_pairing_1.png)
 
 ## Daily use
@@ -18,7 +20,11 @@ Use **Unlock via OneMoreSecret** for a stored encrypted vault or imported `.oms`
 
 ## Session storage
 
-The browser stores the topic, PSK, Nostr signing key, relays, transport version and expiry in local storage. A valid v1 session resumes after reload. Old transport sessions and stale pairings are cleared; re-pair when needed. Use the connected toolbar icon or the phone's **Clear** action to disconnect. Replay state survives browser restarts for the accepted freshness window.
+The browser stores the topic, PSK, Nostr signing key, relays, transport version and expiry in local storage. A valid v1 pairing restores its credentials after reload without opening relay connections. Connections start when you explicitly pair, unlock via Nostr, or send a secret/PIN. Closing an unfinished pairing dialog cancels its sockets and retries. Old transport sessions and stale pairings are cleared; re-pair when needed. Use the pairing toolbar icon or the phone's **Clear** action to disconnect. Replay state survives browser restarts for the accepted freshness window.
+
+## Connection failures
+
+If no configured relay is reachable, pairing reports an error and offers **Retry pairing**. Automatic reconnection uses bounded retries. Sending waits for an open relay and reports failure if none can be reached. Browser WebSocket errors alone do not identify whether a relay, TLS connection, proxy or network filter caused the failure. Choose another `wss://` relay in Settings, then create a new pairing so both devices receive the updated relay list.
 
 ## Transport and compatibility
 
